@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
 <meta charset="UTF-8">
+
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0">
 
@@ -12,46 +14,64 @@
 <style>
 body {
     font-family: sans-serif;
-    background: #f2f5fa;
+    background: #f3f6fb;
+    color: #182334;
     margin: 0;
     padding: 20px;
 }
 
 .container {
-    max-width: 600px;
+    max-width: 650px;
     margin: 30px auto;
     padding: 25px;
     background: white;
-    border-radius: 15px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
 }
 
 h1 {
     font-size: 24px;
-    color: #333;
 }
 
 p {
     line-height: 1.7;
 }
 
-input {
+.file-area {
+    border: 2px dashed #7b9bca;
+    border-radius: 12px;
+    padding: 20px;
+    background: #f6f9ff;
     margin: 20px 0;
+}
+
+input[type="file"] {
     width: 100%;
 }
 
 button {
-    background: #4c97ff;
+    background: #1769ca;
     color: white;
     border: none;
-    padding: 15px 25px;
-    border-radius: 8px;
+    border-radius: 10px;
+    padding: 14px 22px;
     font-size: 16px;
+    margin: 8px 0;
     cursor: pointer;
 }
 
 button:disabled {
-    background: #aaa;
+    opacity: 0.5;
+}
+
+.download {
+    display: inline-block;
+    background: #147849;
+    color: white;
+    text-decoration: none;
+    border-radius: 10px;
+    padding: 14px 22px;
+    margin-top: 12px;
 }
 
 #status {
@@ -60,24 +80,22 @@ button:disabled {
     overflow-wrap: anywhere;
 }
 
-#download {
-    display: none;
-    margin-top: 20px;
-    padding: 15px;
-    background: #28a745;
-    color: white;
-    border-radius: 8px;
-    text-decoration: none;
-    text-align: center;
+.success {
+    color: green;
+}
+
+.error {
+    color: red;
 }
 
 .notice {
-    margin-top: 25px;
-    padding: 15px;
     background: #fff5d6;
-    border-radius: 8px;
-    font-size: 14px;
+    border-radius: 10px;
+    padding: 15px;
+    margin-top: 25px;
+    line-height: 1.7;
 }
+
 </style>
 </head>
 
@@ -85,7 +103,7 @@ button:disabled {
 
 <div class="container">
 
-<h1>Scratch スプライト変換</h1>
+<h1>Scratch スプライト変換ツール</h1>
 
 <p>
 Scratchのスプライトファイル（.sprite3）を
@@ -94,54 +112,85 @@ Scratchのスプライトファイル（.sprite3）を
 
 <h3>① ファイルを選択</h3>
 
+<div class="file-area">
+
 <input
     type="file"
     id="fileInput"
     accept=".sprite3,.zip,application/zip,application/octet-stream"
 >
 
-<h3>② 変換</h3>
+</div>
 
-<button id="convertButton" onclick="convertSprite()">
-    変換する
+<h3>② 変換する</h3>
+
+<button
+    id="convertButton"
+    onclick="convertSprite()"
+>
+変換する
 </button>
 
 <div id="status" role="status" aria-live="polite"></div>
 
-<a id="download">
-    ③ 変換したファイルを保存
-</a>
+<div id="result"></div>
 
 <div class="notice">
-    <strong>注意</strong>
-    <p>
-    変換後のファイルは新しいScratchプロジェクトとして
-    読み込まれます。
-    </p>
-    <p>
-    現在編集中のプロジェクトは、事前に保存してください。
-    </p>
+
+<strong>注意事項</strong>
+
+<p>
+変換したファイルは、新しいScratchプロジェクトとして
+読み込まれます。
+</p>
+
+<p>
+現在編集中のプロジェクトは、
+事前に保存してください。
+</p>
+
+<p>
+ファイルの変換処理はブラウザー内で実行されます。
+スプライトのデータは外部サーバーへ送信されません。
+</p>
+
 </div>
 
 </div>
 
 <script>
 
+"use strict";
+
 let downloadURL = null;
 
-// 舞台の背景SVG
+// ========================================
+// 舞台の背景
+// ========================================
+
 const stageSVG =
     '<svg xmlns="http://www.w3.org/2000/svg" ' +
     'width="480" height="360" ' +
     'viewBox="0 0 480 360">' +
-    '<rect width="480" height="360" fill="#ffffff"/>' +
+    '<rect width="480" height="360" ' +
+    'fill="#ffffff"/>' +
     '</svg>';
 
+// 上記SVGのMD5
+const stageAssetId =
+    "d9c61d39d4f8f9e2a4d3c40a6f84c3e1";
+
+
+// ========================================
 // 舞台データを生成
-function createStage(assetId) {
+// ========================================
+
+function createStage() {
 
     return {
+
         isStage: true,
+
         name: "Stage",
 
         variables: {},
@@ -152,27 +201,45 @@ function createStage(assetId) {
 
         currentCostume: 0,
 
-        costumes: [{
-            assetId: assetId,
-            name: "backdrop1",
-            md5ext: assetId + ".svg",
-            dataFormat: "svg",
-            rotationCenterX: 240,
-            rotationCenterY: 180
-        }],
+        costumes: [
+            {
+                assetId: stageAssetId,
+
+                name: "backdrop1",
+
+                md5ext: stageAssetId + ".svg",
+
+                dataFormat: "svg",
+
+                rotationCenterX: 240,
+
+                rotationCenterY: 180
+            }
+        ],
 
         sounds: [],
 
         volume: 100,
+
         layerOrder: 0,
+
         tempo: 60,
+
         videoTransparency: 50,
+
         videoState: "on",
+
         textToSpeechLanguage: null
+
     };
+
 }
 
-// スプライト情報を補完
+
+// ========================================
+// スプライトデータの補完
+// ========================================
+
 function normalizeSprite(sprite) {
 
     if (
@@ -183,94 +250,209 @@ function normalizeSprite(sprite) {
         !Array.isArray(sprite.costumes) ||
         !Array.isArray(sprite.sounds)
     ) {
+
         throw new Error(
-            "スプライトのデータ形式が正しくありません。"
+            "sprite.jsonの形式を認識できません。"
         );
+
     }
 
     return {
+
         ...sprite,
 
         isStage: false,
+
         name: sprite.name || "Sprite1",
 
         variables: sprite.variables || {},
+
         lists: sprite.lists || {},
+
         broadcasts: sprite.broadcasts || {},
+
         comments: sprite.comments || {},
 
-        currentCostume: sprite.currentCostume ?? 0,
+        currentCostume:
+            sprite.currentCostume ?? 0,
 
-        volume: sprite.volume ?? 100,
+        volume:
+            sprite.volume ?? 100,
+
         layerOrder: 1,
 
-        visible: sprite.visible ?? true,
+        visible:
+            sprite.visible ?? true,
 
-        x: sprite.x ?? 0,
-        y: sprite.y ?? 0,
+        x:
+            sprite.x ?? 0,
 
-        size: sprite.size ?? 100,
-        direction: sprite.direction ?? 90,
+        y:
+            sprite.y ?? 0,
 
-        draggable: sprite.draggable ?? false,
+        size:
+            sprite.size ?? 100,
+
+        direction:
+            sprite.direction ?? 90,
+
+        draggable:
+            sprite.draggable ?? false,
 
         rotationStyle:
             sprite.rotationStyle || "all around"
+
     };
+
 }
 
-// SVGのMD5を計算
-// Web CryptoにはMD5がないため、
-// 固定背景の既知のMD5を使用する。
-//
-// ここでは背景を既存のScratch標準背景と
-// 同一視せず、独自の識別子で保存する。
-const stageAssetId = "converted_stage_backdrop";
 
-// 変換処理
+// ========================================
+// 使用するScratch拡張機能を調べる
+// ========================================
+
+function detectExtensions(sprite) {
+
+    const extensions = new Set();
+
+    const extensionPrefixes = {
+
+        "pen_": "pen",
+
+        "music_": "music",
+
+        "videoSensing_": "videoSensing",
+
+        "text2speech_": "text2speech",
+
+        "translate_": "translate",
+
+        "makeymakey_": "makeymakey",
+
+        "microbit_": "microbit",
+
+        "ev3_": "ev3",
+
+        "wedo2_": "wedo2",
+
+        "boost_": "boost"
+
+    };
+
+    for (
+        const block of Object.values(sprite.blocks)
+    ) {
+
+        if (
+            !block ||
+            typeof block !== "object" ||
+            !block.opcode
+        ) {
+            continue;
+        }
+
+        const opcode = block.opcode;
+
+        for (
+            const prefix of Object.keys(
+                extensionPrefixes
+            )
+        ) {
+
+            if (opcode.startsWith(prefix)) {
+
+                extensions.add(
+                    extensionPrefixes[prefix]
+                );
+
+            }
+
+        }
+
+    }
+
+    return Array.from(extensions);
+
+}
+
+
+// ========================================
+// ステータス表示
+// ========================================
+
+function setStatus(message, type = "") {
+
+    const status =
+        document.getElementById("status");
+
+    status.textContent = message;
+
+    status.className = type;
+
+}
+
+
+// ========================================
+// メイン変換処理
+// ========================================
+
 async function convertSprite() {
 
     const fileInput =
         document.getElementById("fileInput");
 
-    const status =
-        document.getElementById("status");
-
     const button =
         document.getElementById("convertButton");
 
-    const download =
-        document.getElementById("download");
+    const result =
+        document.getElementById("result");
 
     const file = fileInput.files[0];
 
-    download.style.display = "none";
+    result.replaceChildren();
 
     if (!file) {
-        status.textContent =
-            "ファイルを選択してください。";
+
+        setStatus(
+            "ファイルを選択してください。",
+            "error"
+        );
+
         return;
+
     }
 
     if (typeof JSZip === "undefined") {
-        status.textContent =
+
+        setStatus(
             "JSZipを読み込めませんでした。" +
-            "\nインターネット接続を確認してください。";
+            "\nインターネット接続を確認してください。",
+            "error"
+        );
+
         return;
+
     }
 
     button.disabled = true;
 
-    status.textContent =
-        "ファイルを読み込んでいます...";
+    setStatus(
+        "ファイルを確認しています..."
+    );
 
     try {
 
-        // sprite3をZIPとして開く
+        // =================================
+        // sprite3をZIPとして読み込む
+        // =================================
+
         const inputZip =
-            await JSZip.loadAsync(file);
+            await JSZip.loadAsync(
+                await file.arrayBuffer()
+            );
 
         // sprite.jsonを探す
+
         let spriteFile =
             inputZip.file("sprite.json");
 
@@ -280,21 +462,32 @@ async function convertSprite() {
                 Object.keys(inputZip.files);
 
             const found = names.find(name =>
-                name.endsWith("/sprite.json")
+                name.toLowerCase().endsWith(
+                    "/sprite.json"
+                )
             );
 
             if (found) {
-                spriteFile = inputZip.file(found);
+
+                spriteFile =
+                    inputZip.file(found);
+
             }
+
         }
 
         if (!spriteFile) {
+
             throw new Error(
                 "sprite.jsonが見つかりません。"
             );
+
         }
 
-        // JSONを取得
+        // =================================
+        // スプライト情報を取得
+        // =================================
+
         const spriteText =
             await spriteFile.async("string");
 
@@ -304,63 +497,81 @@ async function convertSprite() {
         const sprite =
             normalizeSprite(spriteData);
 
-        status.textContent =
-            "プロジェクトを作成しています...";
+        // =================================
+        // プロジェクトを作成
+        // =================================
 
-        // 出力ZIP
+        setStatus(
+            "プロジェクトを作成しています..."
+        );
+
         const outputZip = new JSZip();
 
-        // 舞台データ
-        const stage =
-            createStage(stageAssetId);
-
-        // プロジェクト情報
         const project = {
 
             targets: [
-                stage,
+
+                createStage(),
+
                 sprite
+
             ],
 
             monitors: [],
 
-            extensions: [],
+            extensions:
+                detectExtensions(sprite),
 
             meta: {
+
                 semver: "3.0.0",
+
                 vm: "0.2.0",
-                agent: "Sprite3 Converter"
+
+                agent: "iPad sprite3 converter"
+
             }
+
         };
 
         // project.jsonを追加
+
         outputZip.file(
             "project.json",
             JSON.stringify(project)
         );
 
-        // 舞台の背景を追加
+        // 舞台背景を追加
+
         outputZip.file(
             stageAssetId + ".svg",
             stageSVG
         );
 
-        // スプライトの素材をコピー
-        for (const name of Object.keys(inputZip.files)) {
+        // =================================
+        // 画像・音声をコピー
+        // =================================
 
-            const entry =
-                inputZip.files[name];
+        for (
+            const entry of Object.values(
+                inputZip.files
+            )
+        ) {
 
             if (entry.dir) {
                 continue;
             }
 
-            const baseName =
-                name.split("/").pop();
+            const name =
+                entry.name.split("/").pop();
+
+            if (!name) {
+                continue;
+            }
 
             if (
-                baseName === "sprite.json" ||
-                baseName === "project.json"
+                name === "sprite.json" ||
+                name === "project.json"
             ) {
                 continue;
             }
@@ -369,15 +580,22 @@ async function convertSprite() {
                 await entry.async("uint8array");
 
             outputZip.file(
-                baseName,
+                name,
                 data
             );
+
         }
 
-        // 必要な素材の存在を確認
+        // =================================
+        // 素材の存在確認
+        // =================================
+
         const assets = [
+
             ...sprite.costumes,
+
             ...sprite.sounds
+
         ];
 
         for (const asset of assets) {
@@ -387,77 +605,204 @@ async function convertSprite() {
                 (
                     asset.assetId &&
                     asset.dataFormat
+
                         ? asset.assetId +
                           "." +
                           asset.dataFormat
+
                         : null
                 );
 
             if (
-                assetName &&
+                !assetName ||
                 !outputZip.file(assetName)
             ) {
+
                 throw new Error(
-                    "必要な素材がありません: " +
-                    assetName
+                    "必要な素材が見つかりません: " +
+                    (assetName || "不明")
                 );
+
             }
+
         }
 
-        status.textContent =
-            "SB3ファイルを生成しています...";
+        // =================================
+        // SB3ファイルを生成
+        // =================================
 
-        // ZIPを生成
-        const blob =
+        setStatus(
+            "SB3ファイルを生成しています..."
+        );
+
+        const bytes =
             await outputZip.generateAsync({
 
-                type: "blob",
+                type: "uint8array",
 
                 compression: "DEFLATE",
 
                 compressionOptions: {
+
                     level: 6
+
                 }
+
             });
 
-        // 古いURLを解放
+        // =================================
+        // ファイル名
+        // =================================
+
+        const outputName =
+            file.name.replace(
+                /(\.sprite3|\.zip)+$/gi,
+                ""
+            ) + ".sb3";
+
+        // =================================
+        // Blob生成
+        // =================================
+
+        const blob = new Blob(
+
+            [bytes],
+
+            {
+                type: "application/octet-stream"
+            }
+
+        );
+
         if (downloadURL) {
-            URL.revokeObjectURL(downloadURL);
+
+            URL.revokeObjectURL(
+                downloadURL
+            );
+
         }
 
         downloadURL =
             URL.createObjectURL(blob);
 
-        // ファイル名を作成
-        const outputName =
-            file.name.replace(
-                /\.(sprite3|zip)$/i,
-                ""
-            ) + ".sb3";
+        // =================================
+        // ダウンロードボタン
+        // =================================
 
-        // ダウンロードリンク
+        const download =
+            document.createElement("a");
+
         download.href = downloadURL;
 
         download.download = outputName;
 
-        download.style.display = "block";
+        download.className = "download";
 
-        status.textContent =
-            "変換が完了しました。";
+        download.textContent =
+            "③ .sb3をダウンロード";
+
+        result.appendChild(download);
+
+        // =================================
+        // iPad共有機能
+        // =================================
+
+        if (
+            navigator.share &&
+            typeof File !== "undefined"
+        ) {
+
+            const sharedFile = new File(
+
+                [bytes],
+
+                outputName,
+
+                {
+                    type: "application/octet-stream"
+                }
+
+            );
+
+            const shareData = {
+
+                files: [sharedFile]
+
+            };
+
+            if (
+                !navigator.canShare ||
+                navigator.canShare(shareData)
+            ) {
+
+                const shareButton =
+                    document.createElement("button");
+
+                shareButton.type = "button";
+
+                shareButton.textContent =
+                    "③ iPadの「ファイル」に保存（推奨）";
+
+                shareButton.addEventListener(
+                    "click",
+
+                    async function() {
+
+                        try {
+
+                            await navigator.share(
+                                shareData
+                            );
+
+                        } catch (error) {
+
+                            if (
+                                error.name !== "AbortError"
+                            ) {
+
+                                setStatus(
+                                    "共有できませんでした。" +
+                                    "\nダウンロードを試してください。",
+                                    "error"
+                                );
+
+                            }
+
+                        }
+
+                    }
+                );
+
+                result.prepend(
+                    shareButton
+                );
+
+            }
+
+        }
+
+        setStatus(
+            "変換が完了しました。" +
+            "\niPadでは「ファイル」に保存を推奨します。",
+            "success"
+        );
 
     } catch (error) {
 
         console.error(error);
 
-        status.textContent =
+        setStatus(
             "変換に失敗しました。\n" +
-            error.message;
+            error.message,
+            "error"
+        );
 
     } finally {
 
         button.disabled = false;
 
     }
+
 }
 
 </script>
